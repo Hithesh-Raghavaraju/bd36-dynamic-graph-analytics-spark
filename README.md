@@ -108,6 +108,12 @@ root and leave them compressed:
 
 Both are from the Stanford Network Analysis Project (SNAP).
 
+Then check the setup. It should report 563069 Higgs rows and 2 components:
+
+```bash
+python check_setup.py
+```
+
 ## Running it
 
 Tests use small graphs and do not need the datasets:
