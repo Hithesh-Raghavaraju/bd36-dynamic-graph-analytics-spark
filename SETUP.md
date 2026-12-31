@@ -10,8 +10,6 @@ Close PowerShell and open it again. Spark 3.5 needs Java 17 (not Java 21 or 25 h
 
 ## 2. Get the code
 
-The repo is private, so accept the GitHub invite first.
-
     git clone https://github.com/Hithesh-Raghavaraju/bd36-dynamic-graph-analytics-spark.git
     cd bd36-dynamic-graph-analytics-spark
 
