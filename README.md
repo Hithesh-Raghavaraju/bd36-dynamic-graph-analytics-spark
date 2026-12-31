@@ -54,7 +54,7 @@ stopping limit.
 | Graph | PageRank: incremental / full / GraphFrames | Components: incremental / full / GraphFrames |
 |---|---:|---:|
 | Wiki-talk, 1-year window | 7.5 / 16.3 / 16.3 | 2.9 / 4.8 / 11.5 |
-| Wiki-talk, inserts only | 9.2 / 21.1 / 20.7 | 1.7 / 6.3 / 14.7 |
+| Wiki-talk, inserts only | 9.3 / 21.1 / 20.7 | 1.7 / 6.3 / 14.7 |
 | Higgs, 2-day window | 4.1 / 3.4 / 20.1 | 2.1 / 3.5 / 10.6 |
 | Higgs, inserts only | 3.2 / 2.8 / 18.3 | 1.1 / 3.2 / 9.3 |
 
