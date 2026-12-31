@@ -21,6 +21,9 @@ answers two questions: who is important (PageRank), and who is connected to whom
 - For large batches, recomputing everything was often as fast or faster. On the smaller
   Higgs graph, incremental PageRank was slower (0.8x to 0.9x), while components still
   gained up to 2.6x.
+- Counting the time to apply the batch, incremental throughput was lower than full
+  recompute in 4 of the 12 experiments: Wiki-talk with the window at 100,000 and 1,000,000
+  events, Wiki-talk inserts only at 1,000,000, and Higgs with the window at 10,000.
 
 ![PageRank time per batch](results/latency_pagerank.png)
 ![Connected components time per batch](results/latency_components.png)
@@ -41,6 +44,29 @@ Speed-up on Wiki-talk (full recompute time divided by incremental time):
 All numbers: [speed](results/speed_table.md), [accuracy](results/accuracy_table.md),
 [deletes](results/deletes_table.md). There are also charts for
 [throughput](results/throughput.png) and [PageRank error](results/pagerank_error.png).
+
+### Compared with GraphFrames
+
+Average seconds over 3 batches of 1,000 events, from a separate run
+([baseline.csv](results/baseline.csv)). GraphFrames used the same damping factor and
+stopping limit.
+
+| Graph | PageRank: incremental / full / GraphFrames | Components: incremental / full / GraphFrames |
+|---|---:|---:|
+| Wiki-talk, 1-year window | 7.5 / 16.3 / 16.3 | 2.9 / 4.8 / 11.5 |
+| Wiki-talk, inserts only | 9.2 / 21.1 / 20.7 | 1.7 / 6.3 / 14.7 |
+| Higgs, 2-day window | 4.1 / 3.4 / 20.1 | 2.1 / 3.5 / 10.6 |
+| Higgs, inserts only | 3.2 / 2.8 / 18.3 | 1.1 / 3.2 / 9.3 |
+
+Components matched GraphFrames exactly. PageRank differed from it by at most 0.33%, with
+the same top 100 people. This run was faster overall than the main one, so compare times
+only within this table.
+
+### Where the PageRank time goes
+
+For 1,000-event batches on Wiki-talk, about two thirds of an incremental update is spent in
+Spark jobs. Copying every person's state to Python takes about 2%, looking up links about
+15%, and the Python rounds about 17%.
 
 ## How it works
 
@@ -77,6 +103,8 @@ Responsibilities follow the team's agreed work split.
 | `src/delta.py` | Delta layer for inserts and deletes | Hithesh |
 | `src/pagerank.py` | Full and incremental PageRank | Hithesh |
 | `src/run_experiments.py` | Times both versions and compares the answers | Hithesh |
+| `src/run_baseline.py` | GraphFrames comparison and PageRank time split | Hithesh |
+| `src/stream_demo.py` | The same update code driven by Spark Structured Streaming | Hithesh |
 | `src/charts_speed.py` | Speed charts and table | Hithesh |
 | `src/components.py` | Full and incremental connected components | Achintya |
 | `src/charts_accuracy.py` | Accuracy chart, accuracy and delete tables | Achintya |
@@ -84,6 +112,7 @@ Responsibilities follow the team's agreed work split.
 | `tests/toy_graph.py`, `test_components.py` | Small graph with known answers, component tests | Achintya |
 | `results/wiki_*.csv` | Wiki-talk measurements | Hithesh |
 | `results/higgs_*.csv` | Higgs measurements | Achintya |
+| `results/baseline.csv` | GraphFrames comparison and time split | Hithesh |
 
 ## Setup
 
@@ -131,6 +160,19 @@ Experiments need the datasets and take about an hour. They overwrite the CSV fil
 
 ```bash
 python src/run_experiments.py
+```
+
+The GraphFrames comparison takes about 25 minutes and writes `results/baseline.csv`:
+
+```bash
+python src/run_baseline.py
+```
+
+The streaming demo takes about a minute. It writes five batches of 1,000 Higgs events as
+files, and Spark Structured Streaming picks them up one at a time:
+
+```bash
+python src/stream_demo.py
 ```
 
 The charts and tables are drawn from those CSV files:
