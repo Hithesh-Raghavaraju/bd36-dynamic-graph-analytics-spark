@@ -1,51 +1,53 @@
 # BD-36: Streaming Dynamic-Graph Analytics on Spark
 
-**Data layer, incremental PageRank and speed experiments**
+Incremental PageRank and connected components over batches of added and removed links,
+compared against full recomputation.
 
-Hithesh R (CH.SC.U4AIE24027), Team 36, Big Data Analytics (22AIE312)
+Team 36, Big Data Analytics (22AIE312): Hithesh R (CH.SC.U4AIE24027) and
+Achintya TR (CH.SC.U4AIE24003)
 
 Social networks change all the time, but Spark's graph libraries treat a graph as a
 fixed picture and recalculate everything after a change. This project adds a layer on
-Apache Spark 3.5 that accepts batches of added and removed links and repairs the old
-answers instead.
-
-The full project covers two algorithms: PageRank and connected components. This
-repository holds the part assigned to Hithesh in the team's work split. Connected
-components are the part of Achintya TR (CH.SC.U4AIE24003) and are not included here.
+Apache Spark 3.5 that accepts batches of changes and repairs the old answers instead. It
+answers two questions: who is important (PageRank), and who is connected to whom
+(connected components).
 
 ## Main results
 
-On the Wiki-talk dataset, compared with a full recompute:
-
-- PageRank updates were up to **2.0x faster** for small batches.
-- The total PageRank difference was at most **0.2%**, and at least 99 of the top 100
-  people were the same.
-- Large batches gained little or nothing. With a 1-year window, the advantage was gone
-  by 100,000 events per batch.
-- On the smaller Higgs graph, incremental PageRank was slower (0.8x to 0.9x).
+- On Wiki-talk, small batches were up to **2.0x faster** for PageRank and **4.1x faster**
+  for connected components.
+- Components were exactly right in all 34 measured batches.
+- The PageRank error was at most 0.2%, and at least 99 of the top 100 people were the same.
+- For large batches, recomputing everything was often as fast or faster. On the smaller
+  Higgs graph, incremental PageRank was slower (0.8x to 0.9x), while components still
+  gained up to 2.6x.
 
 ![PageRank time per batch](results/latency_pagerank.png)
+![Connected components time per batch](results/latency_components.png)
 
-| Wiki-talk experiment | Batch size | Incremental (s) | Full (s) | Speed-up |
-|---|---:|---:|---:|---:|
-| 1-year window | 1,000 | 11.9 | 21.1 | 1.8x |
-| 1-year window | 10,000 | 15.3 | 18.9 | 1.2x |
-| 1-year window | 100,000 | 23.6 | 21.4 | 0.9x |
-| 1-year window | 1,000,000 | 29.4 | 33.6 | 1.1x |
-| Inserts only | 1,000 | 16.9 | 33.8 | 2.0x |
-| Inserts only | 10,000 | 21.2 | 31.1 | 1.5x |
-| Inserts only | 100,000 | 22.5 | 28.6 | 1.3x |
-| Inserts only | 1,000,000 | 45.6 | 45.2 | 1.0x |
+Speed-up on Wiki-talk (full recompute time divided by incremental time):
 
-The [full speed table](results/speed_table.md) also has the Higgs and connected
-components timings. Those come from the combined team run.
+| Experiment | Batch size | PageRank | Components |
+|---|---:|---:|---:|
+| 1-year window | 1,000 | 1.8x | 1.8x |
+| 1-year window | 10,000 | 1.2x | 1.9x |
+| 1-year window | 100,000 | 0.9x | 0.5x |
+| 1-year window | 1,000,000 | 1.1x | 0.5x |
+| Inserts only | 1,000 | 2.0x | 4.0x |
+| Inserts only | 10,000 | 1.5x | 4.1x |
+| Inserts only | 100,000 | 1.3x | 2.0x |
+| Inserts only | 1,000,000 | 1.0x | 0.4x |
+
+All numbers: [speed](results/speed_table.md), [accuracy](results/accuracy_table.md),
+[deletes](results/deletes_table.md). There are also charts for
+[throughput](results/throughput.png) and [PageRank error](results/pagerank_error.png).
 
 ## How it works
 
 ```
-dataset -> batches -> delta layer -> incremental PageRank -\
-                          |                                 -> compare time and answers
-                          +-------> full PageRank ---------/
+dataset -> batches -> delta layer -> incremental PageRank and components -\
+                          |                                                -> compare
+                          +-------> full recompute ------------------------/
 ```
 
 1. **Batches.** Events are sorted by time. The first 60% form the starting graph and the
@@ -57,21 +59,31 @@ dataset -> batches -> delta layer -> incremental PageRank -\
 3. **PageRank.** Each person has a rank and a residual, which is importance that has
    arrived but has not been passed on. A batch creates residuals only around the links
    that changed, and rounds continue until every residual is below 0.001.
-4. **Small steps in plain Python.** Starting a Spark job costs more than a small round of
-   work, so rounds with at most 200,000 active links finish on the driver.
+4. **Connected components.** Each group keeps a tree of links. A new link can merge two
+   groups. A deleted link can only split a group if it is part of the tree, so other
+   deletes need no search. If a batch affects more than 200,000 people or links, the
+   program recomputes from zero.
+5. **Small steps in plain Python.** Starting a Spark job costs more than a small step of
+   work, so steps with at most 200,000 links finish on the driver.
 
-## Files
+## Files and responsibilities
 
-| File | What it does |
-|---|---|
-| `src/common.py` | Starts Spark and loads the datasets |
-| `src/batches.py` | Starting graph, batches and sliding window |
-| `src/delta.py` | Delta layer for inserts and deletes |
-| `src/pagerank.py` | Full and incremental PageRank |
-| `src/run_experiments.py` | Times both versions and compares the answers |
-| `src/charts_speed.py` | Draws the speed charts and writes the table |
-| `tests/` | Checks for batches, delta layer and PageRank |
-| `results/` | Wiki-talk measurements, charts and speed table |
+Responsibilities follow the team's agreed work split.
+
+| File | What it does | Responsible |
+|---|---|---|
+| `src/common.py` | Starts Spark and loads the datasets | Hithesh |
+| `src/batches.py` | Starting graph, batches and sliding window | Hithesh |
+| `src/delta.py` | Delta layer for inserts and deletes | Hithesh |
+| `src/pagerank.py` | Full and incremental PageRank | Hithesh |
+| `src/run_experiments.py` | Times both versions and compares the answers | Hithesh |
+| `src/charts_speed.py` | Speed charts and table | Hithesh |
+| `src/components.py` | Full and incremental connected components | Achintya |
+| `src/charts_accuracy.py` | Accuracy chart, accuracy and delete tables | Achintya |
+| `tests/test_batches.py`, `test_delta.py`, `test_pagerank.py` | Tests for batches, delta layer and PageRank | Hithesh |
+| `tests/toy_graph.py`, `test_components.py` | Small graph with known answers, component tests | Achintya |
+| `results/wiki_*.csv` | Wiki-talk measurements | Hithesh |
+| `results/higgs_*.csv` | Higgs measurements | Achintya |
 
 ## Setup
 
@@ -96,25 +108,29 @@ Both are from the Stanford Network Analysis Project (SNAP).
 
 ## Running it
 
-These work with this repository alone. The last two need the datasets.
+Tests use small graphs and do not need the datasets:
 
 ```bash
+python tests/toy_graph.py
 python tests/test_batches.py
 python tests/test_delta.py
-python src/common.py
-python src/batches.py
+python tests/test_pagerank.py
+python tests/test_components.py
 ```
 
-Two scripts also need files from Achintya's part:
+Experiments need the datasets and take about an hour. They overwrite the CSV files in
+`results/`:
 
-| Command | Also needs |
-|---|---|
-| `python tests/test_pagerank.py` | `tests/toy_graph.py` |
-| `python src/run_experiments.py` (about an hour) | `src/components.py` |
+```bash
+python src/run_experiments.py
+```
 
-`python src/charts_speed.py` rebuilds the charts from the CSV files in `results/`. The
-Higgs CSV files are in Achintya's part, so running it here overwrites the saved charts
-and table with versions that have no Higgs data.
+The charts and tables are drawn from those CSV files:
+
+```bash
+python src/charts_speed.py
+python src/charts_accuracy.py
+```
 
 ## Limits
 
