@@ -1,0 +1,7 @@
+pyspark>=3.5,<3.6
+graphframes-py==0.9.3
+pandas>=2.2,<3
+numpy>=1.26,<2
+pyarrow>=14,<20
+matplotlib>=3.9
+setuptools

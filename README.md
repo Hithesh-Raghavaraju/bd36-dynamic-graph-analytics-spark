@@ -92,11 +92,13 @@ Use Ubuntu 22.04 (native or WSL) with Java 11 or 17 and Python 3.10.
 ```bash
 python3 -m venv ~/bd36-venv
 source ~/bd36-venv/bin/activate
-pip install "pyspark>=3.5,<3.6" "graphframes-py==0.9.3" "pandas>=2.2,<3" \
-            "numpy>=1.26,<2" "pyarrow>=14,<20" "matplotlib>=3.9" setuptools
+pip install -r requirements.txt
 ```
 
 The first run needs internet access because Spark downloads GraphFrames.
+
+For native Windows with PowerShell, see [SETUP.md](SETUP.md). Ubuntu is what the results
+were measured on.
 
 The datasets are too large to include. Download them into a `Data/` folder in the project
 root and leave them compressed:
